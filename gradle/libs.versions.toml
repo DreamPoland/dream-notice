@@ -2,7 +2,7 @@
 lombok = "1.18.46"
 paper-api = "1.20.6-R0.1-SNAPSHOT"
 bungeecord-api = "1.21-R0.4"
-dream-utilities = "2.0.2"
+dream-utilities = "2.0.3"
 okaeri-configs = "6.1.0-beta.4"
 adventure = "5.2.0"
 junit = "5.11.4"
