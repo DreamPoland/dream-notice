@@ -204,4 +204,64 @@ public class BukkitNoticeTest {
         assertTrue(plain.contains("Ravis96"), "Expected 'Ravis96' in: " + plain);
         assertTrue(plain.contains("s1"), "Expected 's1' in: " + plain);
     }
+
+    @Test
+    void testSpigotAudienceAdapterPreservesClickAndHoverEvents() {
+        CommandSender sender = mock(CommandSender.class);
+        CommandSender.Spigot spigot = mock(CommandSender.Spigot.class);
+        when(sender.spigot()).thenReturn(spigot);
+
+        SpigotAudienceAdapter adapter = new SpigotAudienceAdapter(sender);
+        Component component = cc.dreamcode.utilities.adventure.AdventureUtil.component(
+                "<hover:show_text:'&aOtworz panel'><click:run_command:'/helpop panel'>&8(&fKliknij, aby otworzyć &6panel zgłoszeń&8)</click></hover>"
+        );
+        adapter.sendMessage(component);
+
+        org.mockito.ArgumentCaptor<net.md_5.bungee.api.chat.BaseComponent> captor =
+                org.mockito.ArgumentCaptor.forClass(net.md_5.bungee.api.chat.BaseComponent.class);
+        verify(spigot).sendMessage(captor.capture());
+
+        net.md_5.bungee.api.chat.BaseComponent sent = captor.getValue();
+        assertNotNull(sent);
+        assertEquals("(Kliknij, aby otworzyć panel zgłoszeń)", sent.toPlainText());
+
+        net.md_5.bungee.api.chat.ClickEvent clickEvent = findBungeeClickEvent(sent);
+        assertNotNull(clickEvent);
+        assertEquals(net.md_5.bungee.api.chat.ClickEvent.Action.RUN_COMMAND, clickEvent.getAction());
+        assertEquals("/helpop panel", clickEvent.getValue());
+
+        net.md_5.bungee.api.chat.HoverEvent hoverEvent = findBungeeHoverEvent(sent);
+        assertNotNull(hoverEvent);
+        assertEquals(net.md_5.bungee.api.chat.HoverEvent.Action.SHOW_TEXT, hoverEvent.getAction());
+    }
+
+    private static net.md_5.bungee.api.chat.ClickEvent findBungeeClickEvent(net.md_5.bungee.api.chat.BaseComponent component) {
+        if (component.getClickEvent() != null) {
+            return component.getClickEvent();
+        }
+        if (component.getExtra() != null) {
+            for (net.md_5.bungee.api.chat.BaseComponent child : component.getExtra()) {
+                net.md_5.bungee.api.chat.ClickEvent found = findBungeeClickEvent(child);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static net.md_5.bungee.api.chat.HoverEvent findBungeeHoverEvent(net.md_5.bungee.api.chat.BaseComponent component) {
+        if (component.getHoverEvent() != null) {
+            return component.getHoverEvent();
+        }
+        if (component.getExtra() != null) {
+            for (net.md_5.bungee.api.chat.BaseComponent child : component.getExtra()) {
+                net.md_5.bungee.api.chat.HoverEvent found = findBungeeHoverEvent(child);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
 }

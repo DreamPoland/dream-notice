@@ -248,4 +248,65 @@ public class AdventureNoticeTest {
         String plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(sent);
         assertEquals("Masz 5 ofert!", plain);
     }
+
+    @Test
+    void testClickRunCommandWithLegacyColors() {
+        AdventureNotice notice = AdventureNotice.chat("<click:run_command:'/helpop panel'>&8(&fKliknij, aby otworzyć &6panel zgłoszeń&8)</click>");
+        notice.send(this.audience);
+
+        org.mockito.ArgumentCaptor<net.kyori.adventure.text.Component> captor = org.mockito.ArgumentCaptor.forClass(net.kyori.adventure.text.Component.class);
+        Mockito.verify(this.audience).sendMessage(captor.capture());
+        net.kyori.adventure.text.Component sent = captor.getValue();
+        assertNotNull(sent);
+
+        net.kyori.adventure.text.event.ClickEvent<?> clickEvent = findClickEvent(sent);
+        assertNotNull(clickEvent);
+        assertEquals(net.kyori.adventure.text.event.ClickEvent.runCommand("/helpop panel"), clickEvent);
+        assertEquals("(Kliknij, aby otworzyć panel zgłoszeń)", net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(sent));
+    }
+
+    @Test
+    void testClickRunCommandWithPlaceholders() {
+        AdventureNotice notice = AdventureNotice.chat("<click:run_command:'/helpop {player}'>&8(&fKliknij %player%&8)</click>");
+        notice.with("player", "Ravis96").send(this.audience);
+
+        org.mockito.ArgumentCaptor<net.kyori.adventure.text.Component> captor = org.mockito.ArgumentCaptor.forClass(net.kyori.adventure.text.Component.class);
+        Mockito.verify(this.audience).sendMessage(captor.capture());
+        net.kyori.adventure.text.Component sent = captor.getValue();
+        assertNotNull(sent);
+
+        net.kyori.adventure.text.event.ClickEvent<?> clickEvent = findClickEvent(sent);
+        assertNotNull(clickEvent);
+        assertEquals(net.kyori.adventure.text.event.ClickEvent.runCommand("/helpop Ravis96"), clickEvent);
+        assertEquals("(Kliknij Ravis96)", net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(sent));
+    }
+
+    @Test
+    void testChatProcessorBlocksMaliciousClickAndCrossPlaceholderExpansion() {
+        AdventureNotice notice = AdventureNotice.chat("{nick}: {message}");
+        notice.with("nick", "Steve")
+                .with("message", "<click:run_command:'/op Steve'>klik</click> %nick% {nick}")
+                .send(this.audience);
+
+        org.mockito.ArgumentCaptor<net.kyori.adventure.text.Component> captor = org.mockito.ArgumentCaptor.forClass(net.kyori.adventure.text.Component.class);
+        Mockito.verify(this.audience).sendMessage(captor.capture());
+        net.kyori.adventure.text.Component sent = captor.getValue();
+        assertNotNull(sent);
+        assertNull(findClickEvent(sent));
+        assertEquals("Steve: <click:run_command:'/op Steve'>klik</click> %nick% {nick}",
+                net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(sent));
+    }
+
+    private static net.kyori.adventure.text.event.ClickEvent<?> findClickEvent(net.kyori.adventure.text.Component component) {
+        if (component.clickEvent() != null) {
+            return component.clickEvent();
+        }
+        for (net.kyori.adventure.text.Component child : component.children()) {
+            net.kyori.adventure.text.event.ClickEvent<?> found = findClickEvent(child);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
 }
